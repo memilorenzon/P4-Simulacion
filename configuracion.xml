@@ -9,8 +9,9 @@
         <metodoTiempo>tiempoEntreArribosCamiones</metodoTiempo>
     </eventoInicial>
     <condicionFin>
-        <tipo>tiempo</tipo>
-        <valor>2880.0</valor>
-        <metodoContador></metodoContador>
+        <!-- Fin por cohorte: termina cuando sale el último animal que llegó en la semana de medición -->
+        <tipo>cantidad</tipo>
+        <valor>1</valor>
+        <metodoContador>finCohorte</metodoContador>
     </condicionFin>
 </simulacion>

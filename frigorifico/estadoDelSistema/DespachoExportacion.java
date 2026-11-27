@@ -1,7 +1,8 @@
 package frigorifico.estadoDelSistema;
 
+/** Despacho de exportación: salida del sistema, sin tiempo ni capacidad. */
 public class DespachoExportacion extends EstacionBase {
-    public DespachoExportacion(int capacidad) {
-        super("Bahía de Despacho Exportación", capacidad);
+    public DespachoExportacion() {
+        super("Despacho de exportación", Integer.MAX_VALUE);
     }
 }

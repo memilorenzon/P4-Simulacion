@@ -5,15 +5,12 @@ import des.EstadoDelSistema;
 import des.Evento;
 import des.LibreriaDeRutinas;
 import des.ListaDeEventos;
-import frigorifico.componentesPropios.LibreriaDeRutinasFrigorifico;
 import frigorifico.estadoDelSistema.Animal;
-import frigorifico.estadoDelSistema.DespachoInterno;
-import frigorifico.estadoDelSistema.Desposte;
-import frigorifico.estadoDelSistema.EstadoDelFrigorifico;
 
+/** Fin del desposte: el animal pasa a CORTES y va a envasado. */
 public class EventoFinDesposte extends Evento {
 
-    private Animal animal;
+    private final Animal animal;
 
     public EventoFinDesposte(double saltoDeTiempo, Animal animal) {
         super(saltoDeTiempo);
@@ -21,31 +18,15 @@ public class EventoFinDesposte extends Evento {
     }
 
     @Override
-    public void rutinaDeEvento(EstadoDelSistema modeloGenerico, ContadoresEstadisticos contadores,
-                               ListaDeEventos eventos, LibreriaDeRutinas libreriaGenerica) {
-        EstadoDelFrigorifico modelo = (EstadoDelFrigorifico) modeloGenerico;
-        LibreriaDeRutinasFrigorifico libreria = (LibreriaDeRutinasFrigorifico) libreriaGenerica;
+    public void rutinaDeEvento(EstadoDelSistema modelo, ContadoresEstadisticos contadores,
+                               ListaDeEventos eventos, LibreriaDeRutinas libreria) {
+        Flujo flujo = new Flujo(modelo, contadores, eventos, libreria, getTiempoDeOcurrencia());
+        animal.setEstadoAnimal(Animal.CORTES);
+        flujo.liberarDesposte();
+        flujo.entrarAEnvasado(animal);
+    }
 
-        Desposte desposte = modelo.getDesposte();
-        DespachoInterno despacho = modelo.getDespachoInterno();
-
-        // 1. Liberar puesto de desposte
-        desposte.liberar();
-        if (desposte.hayCola()) {
-            Animal sig = desposte.desencolar();
-            desposte.ocupar();
-            sig.setLifecyclePhase("EN_DESPOSTE");
-            eventos.agregar(new EventoFinDesposte(libreria.tiempoDesposte(), sig));
-        }
-
-        // 2. Tras el desposte minorista, pasa a despacho interno
-        if (despacho.estaDisponible()) {
-            despacho.ocupar();
-            animal.setLifecyclePhase("EN_DESPACHO_INTERNO");
-            eventos.agregar(new EventoFinDespacho(libreria.tiempoDespacho(), animal, "Mercado Interno Minorista"));
-        } else {
-            animal.setLifecyclePhase("COLA_DESPACHO_INTERNO");
-            despacho.encolar(animal);
-        }
+    public Animal getAnimal() {
+        return animal;
     }
 }

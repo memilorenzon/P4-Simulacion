@@ -1,141 +1,164 @@
 package frigorifico.componentesPropios;
 
 import des.LibreriaDeRutinas;
+
 import java.util.Random;
 
 /**
- * Centraliza la generación de variables estocásticas y determinísticas
- * para la simulación del Frigorífico Bovino.
- * 
- * NOTA: Los métodos contienen valores base/estimados que pueden ser reemplazados
- * fácilmente con las distribuciones reales obtenidas en la recolección de datos.
+ * Generación de las variables aleatorias del frigorífico, con los datos finales
+ * acordados (hoja "Datos a utilizar" y decisiones D1 a D9). Tiempos en minutos.
+ *
+ * La semilla sale de ParametrosFrigorifico.SEMILLA para que cada réplica sea
+ * reproducible y todas las configuraciones usen los mismos números aleatorios.
  */
 public class LibreriaDeRutinasFrigorifico extends LibreriaDeRutinas {
 
-    private Random random;
+    // Un generador por proceso: así las llegadas y los sorteos son los mismos en
+    // todas las configuraciones con la misma semilla (números aleatorios comunes).
+    private final Random llegadas;
+    private final Random servicios;
+    private final Random enfriamiento;
+    private final Random destinos;
+
+    // Animales por camión: tabla empírica de 74 tropas (2021), tope de 50 por camión
+    private static final int[] DESDE = {1, 11, 21, 31, 41, 51};
+    private static final int[] HASTA = {10, 20, 30, 40, 50, 60};
+    private static final double[] ACUMULADA = {22 / 74.0, 50 / 74.0, 60 / 74.0, 70 / 74.0, 72 / 74.0, 1.0};
+    private static final int TOPE_POR_CAMION = 50;
+
+    // Categoría: NT 45,1 %, VQ 39,6 %, VA 11,0 %; "otros" (4,3 %) excluido y renormalizado
+    private static final double P_NOVILLO = 45.1 / 95.7;
+    private static final double P_VAQUILLONA = 39.6 / 95.7;
 
     public LibreriaDeRutinasFrigorifico() {
-        super();
-        this.random = new Random();
+        this(ParametrosFrigorifico.SEMILLA);
     }
 
-    // Constructor con semilla para reproducibilidad experimental
-    public LibreriaDeRutinasFrigorifico(long seed) {
+    public LibreriaDeRutinasFrigorifico(long semilla) {
         super();
-        this.random = new Random(seed);
+        this.llegadas = new Random(semilla * 1_000 + 1);
+        this.servicios = new Random(semilla * 1_000 + 2);
+        this.enfriamiento = new Random(semilla * 1_000 + 3);
+        this.destinos = new Random(semilla * 1_000 + 4);
     }
 
-    // ==========================================
-    // 1. GENERACIÓN DE LLEGADAS Y TAMAÑO DE LOTE
-    // ==========================================
+    // ------------------------------------------------------------------
+    // Distribuciones básicas
+    // ------------------------------------------------------------------
 
-    /**
-     * Tiempo entre arribos de camiones jaula (en minutos).
-     * Por defecto: Exponencial con media de 60 minutos.
-     */
+    public static double exponencial(Random r, double media) {
+        return -media * Math.log(1.0 - r.nextDouble());
+    }
+
+    /** Triangular por transformada inversa: mínimo a, moda c, máximo b. */
+    public static double triangular(Random r, double a, double c, double b) {
+        double u = r.nextDouble();
+        double corte = (c - a) / (b - a);
+        if (u < corte) {
+            return a + Math.sqrt(u * (b - a) * (c - a));
+        }
+        return b - Math.sqrt((1 - u) * (b - a) * (b - c));
+    }
+
+    public static boolean bernoulli(Random r, double p) {
+        return r.nextDouble() < p;
+    }
+
+    // ------------------------------------------------------------------
+    // Llegadas
+    // ------------------------------------------------------------------
+
+    /** Exponencial con media 240 min (42 camiones por semana, sin calendario), dividida por el factor de carga. */
     public double tiempoEntreArribosCamiones() {
-        double media = 60.0;
-        return -media * Math.log(1.0 - random.nextDouble());
+        return exponencial(llegadas, 240.0 / ParametrosFrigorifico.FACTOR_CARGA);
     }
 
-    /**
-     * Cantidad de animales transportados por un camión jaula.
-     * Por defecto: Uniforme discreta entre 20 y 40 animales.
-     */
+    /** Empírica por intervalos: se elige el intervalo y adentro es uniforme discreta. */
     public int cantidadAnimalesPorCamion() {
-        return 20 + random.nextInt(21);
+        double u = llegadas.nextDouble();
+        int i = 0;
+        while (u > ACUMULADA[i]) {
+            i++;
+        }
+        int cantidad = DESDE[i] + llegadas.nextInt(HASTA[i] - DESDE[i] + 1);
+        return Math.min(cantidad, TOPE_POR_CAMION);
     }
 
-    // ==========================================
-    // 2. ATRIBUTOS DEL ANIMAL
-    // ==========================================
-
-    /**
-     * Determina la categoría del animal: Novillo (50%), Vaquillona (30%), Vaca (20%).
-     */
+    /** Novillo 47,1 %, Vaquillona 41,4 %, Vaca 11,5 %. */
     public String determinarCategoriaAnimal() {
-        double r = random.nextDouble();
-        if (r < 0.50) {
+        double u = llegadas.nextDouble();
+        if (u < P_NOVILLO) {
             return "Novillo";
-        } else if (r < 0.80) {
+        } else if (u < P_NOVILLO + P_VAQUILLONA) {
             return "Vaquillona";
-        } else {
-            return "Vaca";
+        }
+        return "Vaca";
+    }
+
+    // ------------------------------------------------------------------
+    // Tiempos de servicio (minutos por animal)
+    // ------------------------------------------------------------------
+
+    public double tiempoClasificacion() {
+        return triangular(servicios, 0.5, 1.0, 2.0);
+    }
+
+    /** Faena por categoría (D4): más lenta y variable cuanto más pesada. */
+    public double tiempoFaena(String categoria) {
+        switch (categoria) {
+            case "Vaquillona": return triangular(servicios, 2.0, 2.5, 3.5);
+            case "Novillo":    return triangular(servicios, 2.0, 3.0, 4.0);
+            default:           return triangular(servicios, 2.5, 3.5, 5.0);
         }
     }
 
-    /**
-     * Determina el canal comercial inicial:
-     * - Mercado Interno Mayorista (35%)
-     * - Mercado Interno Minorista (40%)
-     * - Exportación (25%)
-     */
-    public String determinarDestinoComercial() {
-        double r = random.nextDouble();
-        if (r < 0.35) {
-            return "Mercado Interno Mayorista";
-        } else if (r < 0.75) {
-            return "Mercado Interno Minorista";
-        } else {
-            return "Exportación";
-        }
+    /** Inspección de una media res: triangular 1 / 3 / 5 min. */
+    public double tiempoInspeccionUnaMediaRes() {
+        return triangular(servicios, 1.0, 3.0, 5.0);
     }
 
-    // ==========================================
-    // 3. TIEMPOS DE SERVICIO POR ETAPA (minutos)
-    // ==========================================
-
-    public double tiempoRecepcion() {
-        // Tiempo de descarga y clasificación por animal (ej. 1 a 2 min)
-        return 1.0 + random.nextDouble() * 1.0;
+    /** Inspección del animal: dos medias reses (dos sorteos). */
+    public double tiempoInspeccionAnimal() {
+        return tiempoInspeccionUnaMediaRes() + tiempoInspeccionUnaMediaRes();
     }
 
-    public double tiempoEsperaCorral() {
-        // Tiempo mínimo/estándar de permanencia y reposo en corrales (ej. 120 a 180 min)
-        return 120.0 + random.nextDouble() * 60.0;
+    /** Reinspección: 2 % por media res, o sea 1 - 0,98^2 (cerca del 4 %) por animal. */
+    public boolean requiereReinspeccion() {
+        double p = 1 - Math.pow(1 - ParametrosFrigorifico.PROB_REINSPECCION_MEDIA_RES, 2);
+        return bernoulli(servicios, p);
     }
 
-    public double tiempoFaena() {
-        // Faena e insensibilizado por animal (ej. 1.2 a 2.0 min)
-        return 1.2 + random.nextDouble() * 0.8;
+    /** Enfriamiento: triangular 24 / 38,5 / 50 h. */
+    public double tiempoEnfriamiento() {
+        return triangular(enfriamiento, 24.0, 38.5, 50.0) * 60.0;
     }
 
-    public double tiempoInspeccionMediaRes() {
-        // Inspección veterinaria sanitaria (ej. 0.5 a 1.0 min)
-        return 0.5 + random.nextDouble() * 0.5;
-    }
-
-    public double tiempoCamaraFrigorifica() {
-        // Enfriamiento de medias reses (ej. 720 a 1440 min = 12 a 24 hs)
-        return 720.0 + random.nextDouble() * 720.0;
-    }
-
+    /** Desposte: triangular 20 / 30 / 40 min por media res, dos sorteos. */
     public double tiempoDesposte() {
-        // Desposte y fraccionamiento para mercado minorista (ej. 3 a 5 min)
-        return 3.0 + random.nextDouble() * 2.0;
+        return triangular(servicios, 20.0, 30.0, 40.0) + triangular(servicios, 20.0, 30.0, 40.0);
     }
 
+    /** Envasado: triangular 5 / 10 / 20 min por media res, dos sorteos. */
     public double tiempoEnvasado() {
-        // Envasado al vacío / etiquetado para exportación (ej. 2 a 4 min)
-        return 2.0 + random.nextDouble() * 2.0;
+        return triangular(servicios, 5.0, 10.0, 20.0) + triangular(servicios, 5.0, 10.0, 20.0);
     }
 
+    /** Inspección de exportación (D5): triangular 5 / 10 / 15 min por animal. */
     public double tiempoInspeccionExportacion() {
-        // Control de requisitos aduaneros/sanitarios para exportación (ej. 1 a 2 min)
-        return 1.0 + random.nextDouble() * 1.0;
+        return triangular(servicios, 5.0, 10.0, 15.0);
     }
 
-    /**
-     * Probabilidad de cumplir requisitos de exportación.
-     * Si no cumple (aprox 5% rechazo), se redirige a Mercado Interno.
-     */
+    // ------------------------------------------------------------------
+    // Sorteos de destino
+    // ------------------------------------------------------------------
+
+    /** 30 % exportación, 70 % mercado interno; independiente de la categoría (S9). */
+    public boolean esDestinoExportacion() {
+        return bernoulli(destinos, ParametrosFrigorifico.PROB_EXPORTACION);
+    }
+
+    /** 90 % aprobado, 10 % rechazado. */
     public boolean esAprobadoParaExportacion() {
-        double probabilidadRechazo = 0.05;
-        return random.nextDouble() >= probabilidadRechazo;
-    }
-
-    public double tiempoDespacho() {
-        // Bahía de carga y despacho (ej. 1 a 2 min por lote/animal)
-        return 1.0 + random.nextDouble() * 1.0;
+        return !bernoulli(destinos, ParametrosFrigorifico.PROB_RECHAZO_EXPORTACION);
     }
 }

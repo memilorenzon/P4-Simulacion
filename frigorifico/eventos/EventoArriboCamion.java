@@ -5,62 +5,35 @@ import des.EstadoDelSistema;
 import des.Evento;
 import des.LibreriaDeRutinas;
 import des.ListaDeEventos;
-import frigorifico.componentesPropios.ContadoresEstadisticosFrigorifico;
-import frigorifico.componentesPropios.LibreriaDeRutinasFrigorifico;
 import frigorifico.estadoDelSistema.Animal;
-import frigorifico.estadoDelSistema.EstadoDelFrigorifico;
-import frigorifico.estadoDelSistema.Recepcion;
 
 /**
- * Evento inicial y recurrente que representa el arribo de un camión jaula a planta.
- * Genera un lote de N animales, los procesa o encola en recepción y programa el próximo arribo.
+ * Evento inicial y recurrente: llega un camión con N animales ya descansados.
+ * Cada animal se crea en el mismo instante y entra a clasificación en orden FIFO.
  */
 public class EventoArriboCamion extends Evento {
 
-    private static int contadorAnimales = 0;
+    private static int ultimoIdentificador = 0;
 
     public EventoArriboCamion(double saltoDeTiempo) {
         super(saltoDeTiempo);
     }
 
     @Override
-    public void rutinaDeEvento(EstadoDelSistema modeloGenerico, ContadoresEstadisticos contadoresGenericos,
-                               ListaDeEventos eventos, LibreriaDeRutinas libreriaGenerica) {
-        EstadoDelFrigorifico modelo = (EstadoDelFrigorifico) modeloGenerico;
-        ContadoresEstadisticosFrigorifico contadores = (ContadoresEstadisticosFrigorifico) contadoresGenericos;
-        LibreriaDeRutinasFrigorifico libreria = (LibreriaDeRutinasFrigorifico) libreriaGenerica;
+    public void rutinaDeEvento(EstadoDelSistema modelo, ContadoresEstadisticos contadores,
+                               ListaDeEventos eventos, LibreriaDeRutinas libreria) {
+        Flujo flujo = new Flujo(modelo, contadores, eventos, libreria, getTiempoDeOcurrencia());
+        double ahora = getTiempoDeOcurrencia();
+        flujo.contadores().registrarArriboCamion(ahora);
 
-        double tiempoActual = this.getTiempoDeOcurrencia();
-
-        // 1. Determinar tamaño de tropa y registrar arribo
-        int cantidadBovinos = libreria.cantidadAnimalesPorCamion();
-        contadores.registrarArriboCamion(cantidadBovinos);
-
-        Recepcion recepcion = modelo.getRecepcion();
-
-        // 2. Crear y procesar cada animal del camión
-        for (int i = 0; i < cantidadBovinos; i++) {
-            contadorAnimales++;
-            String idAnimal = "BOV-" + contadorAnimales;
-            String categoria = libreria.determinarCategoriaAnimal();
-            String destino = libreria.determinarDestinoComercial();
-
-            Animal animal = new Animal(idAnimal, tiempoActual, categoria, destino);
+        int cantidad = flujo.libreria().cantidadAnimalesPorCamion();
+        for (int i = 0; i < cantidad; i++) {
+            Animal animal = new Animal(++ultimoIdentificador, ahora, flujo.libreria().determinarCategoriaAnimal());
             modelo.agregarEntidad(animal);
-
-            if (recepcion.estaDisponible()) {
-                recepcion.ocupar();
-                animal.setLifecyclePhase("EN_RECEPCION");
-                double tiempoServicio = libreria.tiempoRecepcion();
-                eventos.agregar(new EventoFinRecepcion(tiempoServicio, animal));
-            } else {
-                animal.setLifecyclePhase("COLA_RECEPCION");
-                recepcion.encolar(animal);
-            }
+            flujo.contadores().registrarIngreso(animal);
+            flujo.entrarAClasificacion(animal);
         }
 
-        // 3. Programar el próximo arribo de camión jaula
-        double tiempoProximoArribo = libreria.tiempoEntreArribosCamiones();
-        eventos.agregar(new EventoArriboCamion(tiempoProximoArribo));
+        eventos.agregar(new EventoArriboCamion(flujo.libreria().tiempoEntreArribosCamiones()));
     }
 }

@@ -240,3 +240,29 @@ Una vez que termine, verás que se creó una carpeta llamada `javadoc`. Sólo ti
 
 *   **Ejemplo resuelto:** https://github.com/SofiaBolea/Ejemplo-DESKit
 *   **Sitio web oficial:** https://github.com/SofiaBolea/Web-DESKit
+
+---
+
+## Modelo del frigorífico (rama `frigonuevo`)
+
+Recorrido del animal: clasificación → faena (una máquina por categoría) → inspección de media res → antecámara si la cámara está llena → cámara → sorteo de destino. Mercado interno (70 %) sale por almacenamiento y despacho interno; exportación (30 %) pasa por desposte, envasado e inspección de exportación y sale por contenedor y despacho de exportación (el 10 % rechazado sale por despacho interno). Los despachos no tienen tiempo.
+
+- **Corrida:** arranca vacía, una semana de calentamiento (0 a 10.080 min) y una semana de medición. Se miden solo los animales que llegan en la semana de medición (cohorte) y la corrida termina cuando sale el último (`configuracion.xml`, fin por `cantidad` con `finCohorte`).
+- **Variable principal:** tiempo en sistema sin el enfriamiento, en horas. También se informa el tiempo total, por grupo de salida, la espera por cámara y por máquina, el uso de cada estación y la ocupación de la cámara.
+- **Parámetros** (`-Dclave=valor`, ver `ParametrosFrigorifico`): `semilla`, `camara` (animales, base 600), `desposte` (puestos, base 2), `carga` (1.0 actual, 1.5 = +50 %), `csv` (archivo de resultados), `config` (nombre de la corrida).
+
+### Correr una simulación
+
+```powershell
+javac -encoding UTF-8 -d bin (Get-ChildItem des, frigorifico -Recurse -Filter *.java).FullName
+java -Dsemilla=1 -cp bin des.ProgramaPrincipal
+```
+
+### Correr el experimento
+
+```powershell
+.\correr_experimento.ps1                          # 2^3 + 2 puntos centrales, semillas 1 a 10 (100 corridas)
+.\correr_experimento.ps1 -Diseno multifactorial   # 4 x 2 x 2 configuraciones, semillas 1 a 10 (160 corridas)
+```
+
+Cada corrida agrega una fila a `resultados_experimento.csv`. Cada proceso aleatorio (llegadas, servicios, enfriamiento, destinos) tiene su propio generador, así todas las configuraciones usan los mismos números aleatorios con la misma semilla.
