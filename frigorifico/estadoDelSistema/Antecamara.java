@@ -33,7 +33,10 @@ public class Antecamara extends EstacionBase {
         double desde = primero == null ? ahora : primero.getTiempoUltimoCambio();
         Animal animal = desencolar(ahora, true);
         if (animal != null) {
-            esperaMaxima = Math.max(esperaMaxima, ahora - desde);
+            // Solo la cohorte, igual que la variable de respuesta (y que el tally de Simio)
+            if (animal.isEnCohorte()) {
+                esperaMaxima = Math.max(esperaMaxima, ahora - desde);
+            }
             liberar(ahora);
         }
         return animal;

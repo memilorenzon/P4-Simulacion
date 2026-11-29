@@ -2,8 +2,8 @@
 # las semillas indicadas. Cada corrida agrega una fila al CSV de resultados.
 #
 # Uso (desde la carpeta del repo):
-#   .\correr_experimento.ps1                     # piloto: 2^3 + puntos centrales, semillas 1 a 10
-#   .\correr_experimento.ps1 -Diseno multifactorial
+#   .\correr_experimento.ps1                     # cribado 2^3 (cámara 200/300), semillas 1 a 10
+#   .\correr_experimento.ps1 -Diseno multifactorial -Salida resultados_multifactorial.csv
 #   .\correr_experimento.ps1 -Diseno base -Semillas 1..3
 #
 # Factores: capacidad de cámara (animales), puestos de desposte y factor de carga.
@@ -30,23 +30,22 @@ $configs = switch ($Diseno) {
     "base" { @(, @("base", 600, 2, 1.0)) }
     "cribado" {
         $lista = @()
-        foreach ($camara in 200, 400) {
+        # 2^3: cámara 200 y 300 (con 400 nunca hay espera; con 100 el sistema se satura)
+        foreach ($camara in 200, 300) {
             foreach ($desposte in 2, 3) {
                 foreach ($carga in 1.0, 1.5) {
                     $lista += , @("c$camara-d$desposte-x$carga", $camara, $desposte, $carga)
                 }
             }
         }
-        # Puntos centrales para detectar curvatura
-        $lista += , @("centro-d2", 300, 2, 1.25)
-        $lista += , @("centro-d3", 300, 3, 1.25)
         $lista
     }
     "multifactorial" {
         $lista = @()
-        foreach ($camara in 200, 250, 300, 400) {
+        # 5 x 2 x 3 = 30 configuraciones (mismos niveles que en Simio)
+        foreach ($camara in 200, 250, 300, 350, 400) {
             foreach ($desposte in 2, 3) {
-                foreach ($carga in 1.0, 1.5) {
+                foreach ($carga in 1.0, 1.25, 1.5) {
                     $lista += , @("c$camara-d$desposte-x$carga", $camara, $desposte, $carga)
                 }
             }
