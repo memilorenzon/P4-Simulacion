@@ -240,3 +240,58 @@ Una vez que termine, verás que se creó una carpeta llamada `javadoc`. Sólo ti
 
 *   **Ejemplo resuelto:** https://github.com/SofiaBolea/Ejemplo-DESKit
 *   **Sitio web oficial:** https://github.com/SofiaBolea/Web-DESKit
+
+---
+
+## Modelo del frigorífico
+
+Recorrido del animal: clasificación → faena (una máquina por categoría) → inspección de media res → antecámara si la cámara está llena → cámara → sorteo de destino. Mercado interno (70 %) sale por almacenamiento y despacho interno; exportación (30 %) pasa por desposte, envasado e inspección de exportación y sale por contenedor y despacho de exportación (el 10 % rechazado sale por despacho interno). Los despachos no tienen tiempo.
+
+- **Corrida:** arranca vacía, una semana de calentamiento (0 a 10.080 min) y una semana de medición. Se miden solo los animales que llegan en la semana de medición (cohorte) y la corrida termina cuando sale el último (`configuracion.xml`, fin por `cantidad` con `finCohorte`).
+- **Variable principal:** tiempo en sistema sin el enfriamiento, en horas. También se informa el tiempo total, por grupo de salida, la espera por cámara y por máquina, el uso de cada estación, la ocupación de la cámara y la espera máxima en la antecámara de la cohorte (criterio de 6 h).
+- **Parámetros** (`-Dclave=valor`, ver `ParametrosFrigorifico`):
+
+| Parámetro | Qué es | Base |
+|---|---|---|
+| `semilla` | Semilla de la réplica | 1 |
+| `camara` | Capacidad de la cámara (animales) | 600 |
+| `inspeccion` | Puestos de inspección de media res | 1 |
+| `colaInspeccion` | Animales que pueden esperar antes de la inspección; al llenarse bloquea la faena | 5 |
+| `antecamara` | Capacidad de la antecámara (animales) | 20 |
+| `desposte` | Puestos de desposte | 2 |
+| `envasado` | Puestos de envasado | 2 |
+| `clasificacion` | Puestos de clasificación | 1 |
+| `inspeccionExportacion` | Puestos de inspección de exportación | 2 |
+| `carga` | Factor que multiplica la tasa de llegadas (1.0 actual, 1.5 = +50 %) | 1.0 |
+| `csv` | Archivo de resultados | `resultados.csv` |
+| `config` | Nombre de la corrida (primera columna del CSV) | `base` |
+
+### Correr una simulación
+
+```powershell
+javac -encoding UTF-8 -d bin (Get-ChildItem des, frigorifico -Recurse -Filter *.java).FullName
+java -Dsemilla=1 -cp bin des.ProgramaPrincipal
+```
+
+### Correr los experimentos
+
+Son los mismos dos diseños que se corrieron en SIMIO. Cada configuración se corre con sus parámetros (`-D`) y una semilla por réplica:
+
+| Diseño | Factores y niveles | Fijos | Réplicas |
+|---|---|---|---|
+| Exploratorio 2^5 | cámara 200/300, inspección 1/2, desposte 2/3, cola de la inspección 20/40, envasado 1/2 | carga 1.0 | semillas 1 a 5 (160 corridas) |
+| Multifactorial 5 × 2 × 2 | cámara 200/250/300/350/400, inspección 1/2, carga 1.0/1.5 | desposte 2, envasado 2, cola de la inspección 5 | semillas 1 a 10 (200 corridas) |
+
+Cada corrida agrega una fila al CSV indicado en `csv`. Por ejemplo, el multifactorial completo, después de compilar:
+
+```powershell
+foreach ($camara in 200, 250, 300, 350, 400) { foreach ($inspeccion in 1, 2) { foreach ($carga in "1.0", "1.5") { foreach ($s in 1..10) {
+    java "-Dconfig=c$camara-i$inspeccion-x$carga" "-Dcamara=$camara" "-Dinspeccion=$inspeccion" "-Dcarga=$carga" "-Dsemilla=$s" "-Dcsv=resultados_multifactorial.csv" -cp bin des.ProgramaPrincipal | Out-Null
+} } } }
+```
+
+El exploratorio se corre igual, recorriendo `camara`, `inspeccion`, `desposte`, `colaInspeccion` y `envasado` con `-Dcarga=1.0` y semillas 1 a 5. El valor de `config` es el nombre de la configuración en la primera columna del CSV.
+
+Cada proceso aleatorio (llegadas, servicios, enfriamiento, destinos) tiene su propio generador. Con la misma semilla, todas las configuraciones reciben las mismas llegadas, los mismos enfriamientos y los mismos destinos; los tiempos de servicio comparten un generador, así que los números aleatorios comunes son parciales.
+
+El modelo de SIMIO y sus resultados no están en este repositorio: se entregan aparte, junto con el informe.

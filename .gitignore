@@ -17,3 +17,7 @@ build/
 # Ocultos de sistema
 .DS_Store
 Thumbs.db
+
+#archivos Nacho
+contexto_frigorifico_antigravity.md
+guia_uso_DESKit.md
