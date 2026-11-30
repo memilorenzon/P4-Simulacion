@@ -1,13 +1,13 @@
 # Corre los experimentos del frigorífico: compila y ejecuta cada configuración con
-# las semillas indicadas. Cada corrida agrega una fila al CSV de resultados.
+# las semillas indicadas.
 #
 # Uso (desde la carpeta del repo):
 #   .\correr_experimento.ps1                     # exploratorio 2^5, semillas 1 a 5 (160 corridas)
-#   .\correr_experimento.ps1 -Diseno multifactorial -Salida resultados_multifactorial.csv
+#   .\correr_experimento.ps1 -Diseno multifactorial 
 #                                                # 5 x 2 x 2, semillas 1 a 10 (200 corridas)
 #   .\correr_experimento.ps1 -Diseno base -Semillas 1..3
 #
-# Mismos diseños que en SIMIO:
+# Iguales diseños que en SIMIO:
 #   Exploratorio 2^5 (carga actual 1,0): cámara 200/300, puestos de inspección 1/2,
 #     puestos de desposte 2/3, cola de la inspección 20/40 y puestos de envasado 1/2.
 #   Multifactorial 5 x 2 x 2: cámara 200 a 400, puestos de inspección 1/2 y carga 1,0/1,5,
